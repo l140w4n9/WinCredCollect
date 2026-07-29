@@ -1,0 +1,56 @@
+# Build outputs
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.cache
+
+# Compiled / link artifacts (anywhere)
+*.pdb
+*.ilk
+*.exp
+*.obj
+*.lib
+*.o
+*.a
+
+# Accidental root / local binary copies (keep source tree clean)
+/WinCredCollect.exe
+/WinCredCollect.exe.config
+*.exe.config
+
+# Local run / smoke dumps (may contain credentials)
+output/
+dist/
+_smoke_out/
+_smoke_*/
+_ref_*/
+*_ref_godinfo/
+*.zip
+
+# NuGet / packages (project is Framework refs only; keep future-proof)
+packages/
+*.nupkg
+project.lock.json
+
+# Obsolete embedding leftovers (Costura / System.Data.SQLite / bundled sqlite)
+src/WinCredCollect/Resources/costura*
+src/WinCredCollect/Resources/*SQLite*
+src/WinCredCollect/Resources/sqlite3.dll
+src/WinCredCollect/Resources/sqlite3.lib
+src/WinCredCollect/Resources/*.lib
+
+# Local zig toolchain (download separately; see build-payload.bat)
+tools/zig/
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
