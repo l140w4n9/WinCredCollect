@@ -35,6 +35,10 @@ _ref_*/
 *_ref_godinfo/
 *.zip
 
+HackBrowserData/
+Pillager/
+GodInfo/
+
 # NuGet / packages (project is Framework refs only; keep future-proof)
 packages/
 *.nupkg

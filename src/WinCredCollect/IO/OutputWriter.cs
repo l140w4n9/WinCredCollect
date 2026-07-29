@@ -9,6 +9,7 @@ namespace WinCredCollect.IO
 {
     public static class OutputWriter
     {
+        private static readonly char[] _csvEscapeChars = { ',', '"', '\n', '\r' };
         public static void WriteResults(string outDir, List<ExtractResult> results, string format, bool zip)
         {
             Directory.CreateDirectory(outDir);
@@ -26,10 +27,11 @@ namespace WinCredCollect.IO
 
             if (!zip) return;
 
+            var now = DateTime.Now;
             var zipPath = Path.Combine(Directory.GetParent(outDir)?.FullName ?? outDir,
-                "WinCredCollect_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip");
+                "WinCredCollect_" + now.ToString("yyyyMMdd_HHmmss") + ".zip");
             if (string.Equals(Path.GetDirectoryName(zipPath), outDir, StringComparison.OrdinalIgnoreCase))
-                zipPath = Path.Combine(outDir, "WinCredCollect_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".zip");
+                zipPath = Path.Combine(outDir, "WinCredCollect_" + now.ToString("yyyyMMdd_HHmmss") + ".zip");
 
             if (File.Exists(zipPath)) File.Delete(zipPath);
 
@@ -108,7 +110,7 @@ namespace WinCredCollect.IO
         private static string Escape(string s)
         {
             if (s == null) return "\"\"";
-            if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) >= 0)
+            if (s.IndexOfAny(_csvEscapeChars) >= 0)
                 return "\"" + s.Replace("\"", "\"\"") + "\"";
             return s;
         }
@@ -117,6 +119,9 @@ namespace WinCredCollect.IO
         {
             foreach (var c in Path.GetInvalidFileNameChars())
                 name = name.Replace(c, '_');
+            name = name.Replace('.', '_');
+            name = name.Trim('_');
+            if (string.IsNullOrEmpty(name)) name = "output";
             return name;
         }
     }

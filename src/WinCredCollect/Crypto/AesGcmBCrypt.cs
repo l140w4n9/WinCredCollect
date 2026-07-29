@@ -13,10 +13,13 @@ namespace WinCredCollect.Crypto
     {
         public byte[] Decrypt(byte[] key, byte[] iv, byte[] aad, byte[] cipherText, byte[] authTag)
         {
-            IntPtr hAlg = OpenAlgorithmProvider();
-            var keyDataBuffer = ImportKey(hAlg, key, out var hKey);
+            IntPtr hAlg = IntPtr.Zero;
+            IntPtr hKey = IntPtr.Zero;
+            IntPtr keyDataBuffer = IntPtr.Zero;
             try
             {
+                hAlg = OpenAlgorithmProvider();
+                keyDataBuffer = ImportKey(hAlg, key, out hKey);
                 var authInfo = new BCrypt.BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO(iv, aad, authTag);
                 try
                 {
@@ -49,9 +52,9 @@ namespace WinCredCollect.Crypto
             }
             finally
             {
-                BCrypt.BCryptDestroyKey(hKey);
-                Marshal.FreeHGlobal(keyDataBuffer);
-                BCrypt.BCryptCloseAlgorithmProvider(hAlg, 0);
+                if (hKey != IntPtr.Zero) BCrypt.BCryptDestroyKey(hKey);
+                if (keyDataBuffer != IntPtr.Zero) Marshal.FreeHGlobal(keyDataBuffer);
+                if (hAlg != IntPtr.Zero) BCrypt.BCryptCloseAlgorithmProvider(hAlg, 0);
             }
         }
 

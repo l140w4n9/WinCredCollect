@@ -181,7 +181,7 @@ namespace WinCredCollect.IO
 
         private string DecodeText(int offset, int size)
         {
-            if (size <= 0 || offset < 0 || offset + size > _db.Length) return "";
+            if (size <= 0 || offset < 0 || (long)offset + size > _db.Length) return "";
             if (_encoding == 1) return Encoding.UTF8.GetString(_db, offset, size);
             if (_encoding == 2) return Encoding.Unicode.GetString(_db, offset, size);
             if (_encoding == 3) return Encoding.BigEndianUnicode.GetString(_db, offset, size);
@@ -200,6 +200,8 @@ namespace WinCredCollect.IO
                 for (int i = 0; i <= cells; i++)
                 {
                     ulong ptr = ReadUInt((int)offset + 8 + i * 2, 2);
+                    // Page-1 btree header is at 100, but cell pointers are still
+                    // relative to the page start (file offset 0).
                     if (offset != 100) ptr += offset;
                     int end = Gvl((int)ptr);
                     Cvl((int)ptr, end);
@@ -299,11 +301,11 @@ namespace WinCredCollect.IO
                             if (Odd(ty))
                             {
                                 text[k] = DecodeText(t, sz);
-                                blob[k] = sz > 0 && t + sz <= _db.Length ? Slice(t, sz) : new byte[0];
+                                blob[k] = sz > 0 && (long)t + sz <= _db.Length ? Slice(t, sz) : new byte[0];
                             }
                             else
                             {
-                                blob[k] = sz > 0 && t + sz <= _db.Length ? Slice(t, sz) : new byte[0];
+                                blob[k] = sz > 0 && (long)t + sz <= _db.Length ? Slice(t, sz) : new byte[0];
                                 text[k] = null; // blob
                             }
                         }
@@ -338,6 +340,8 @@ namespace WinCredCollect.IO
 
         private byte[] Slice(int offset, int size)
         {
+            if (size <= 0 || offset < 0 || (long)offset + size > _db.Length)
+                return new byte[0];
             var b = new byte[size];
             Buffer.BlockCopy(_db, offset, b, 0, size);
             return b;
@@ -431,9 +435,16 @@ namespace WinCredCollect.IO
                 {
                     rows.Sort((a, b) =>
                     {
-                        long va = db.GetInt64(a.SourceRow, orderField);
-                        long vb = db.GetInt64(b.SourceRow, orderField);
-                        int cmp = va.CompareTo(vb);
+                        var sa = db.GetString(a.SourceRow, orderField);
+                        var sb = db.GetString(b.SourceRow, orderField);
+                        long va, vb;
+                        bool na = long.TryParse(sa, NumberStyles.Integer, CultureInfo.InvariantCulture, out va);
+                        bool nb = long.TryParse(sb, NumberStyles.Integer, CultureInfo.InvariantCulture, out vb);
+                        int cmp;
+                        if (na && nb)
+                            cmp = va.CompareTo(vb);
+                        else
+                            cmp = string.Compare(sa, sb, StringComparison.Ordinal);
                         return parsed.OrderDesc ? -cmp : cmp;
                     });
                 }

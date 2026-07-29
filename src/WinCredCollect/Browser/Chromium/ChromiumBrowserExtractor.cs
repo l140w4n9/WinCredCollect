@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -49,29 +48,17 @@ namespace WinCredCollect.Browser.Chromium
                 {
                     string profileName = Path.GetFileName(profileDir);
                     if (_categories.Contains("password"))
-                    {
-                        var logins = ExtractPasswords(profileDir, profileName, keys, session);
-                        counts["password"] = counts.ContainsKey("password") ? counts["password"] + logins.Count : logins.Count;
-                        items.AddRange(logins.Cast<object>());
-                    }
+                        TryExtract(profileName, "password", counts, items,
+                            () => ExtractPasswords(profileDir, profileName, keys, session).Cast<object>());
                     if (_categories.Contains("cookie"))
-                    {
-                        var cookies = ExtractCookies(profileDir, profileName, keys, session);
-                        counts["cookie"] = counts.ContainsKey("cookie") ? counts["cookie"] + cookies.Count : cookies.Count;
-                        items.AddRange(cookies.Cast<object>());
-                    }
+                        TryExtract(profileName, "cookie", counts, items,
+                            () => ExtractCookies(profileDir, profileName, keys, session).Cast<object>());
                     if (_categories.Contains("history"))
-                    {
-                        var hist = ExtractHistory(profileDir, profileName, session);
-                        counts["history"] = counts.ContainsKey("history") ? counts["history"] + hist.Count : hist.Count;
-                        items.AddRange(hist.Cast<object>());
-                    }
+                        TryExtract(profileName, "history", counts, items,
+                            () => ExtractHistory(profileDir, profileName, session).Cast<object>());
                     if (_categories.Contains("bookmark"))
-                    {
-                        var bm = ExtractBookmarks(profileDir, profileName);
-                        counts["bookmark"] = counts.ContainsKey("bookmark") ? counts["bookmark"] + bm.Count : bm.Count;
-                        items.AddRange(bm.Cast<object>());
-                    }
+                        TryExtract(profileName, "bookmark", counts, items,
+                            () => ExtractBookmarks(profileDir, profileName).Cast<object>());
                 }
                 return ExtractResult.Ok(Name, items, counts);
             }
@@ -81,7 +68,22 @@ namespace WinCredCollect.Browser.Chromium
             }
             finally
             {
-                try { Directory.Delete(session, true); } catch { /* ignore */ }
+                try { Directory.Delete(session, true); }
+                catch (Exception ex) { Log.Debug("failed to clean temp dir {0}: {1}", session, ex.Message); }
+            }
+        }
+
+        private void TryExtract(string profile, string category, Dictionary<string, int> counts, List<object> items, Func<IEnumerable<object>> extract)
+        {
+            try
+            {
+                var rows = extract().ToList();
+                counts[category] = counts.ContainsKey(category) ? counts[category] + rows.Count : rows.Count;
+                items.AddRange(rows);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("[{0}] {1}/{2}: {3}", Name, profile, category, ex.Message);
             }
         }
 

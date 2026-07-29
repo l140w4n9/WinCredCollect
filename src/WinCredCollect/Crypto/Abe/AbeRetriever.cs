@@ -95,9 +95,11 @@ namespace WinCredCollect.Crypto.Abe
                     using (var s = asm.GetManifestResourceStream(name))
                     {
                         if (s == null) return null;
-                        var buf = new byte[s.Length];
-                        s.Read(buf, 0, buf.Length);
-                        return buf;
+                        using (var ms = new MemoryStream())
+                        {
+                            s.CopyTo(ms);
+                            return ms.ToArray();
+                        }
                     }
                 }
             }

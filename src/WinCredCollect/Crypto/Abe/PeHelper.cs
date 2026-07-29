@@ -13,18 +13,21 @@ namespace WinCredCollect.Crypto.Abe
             if (pe[0] != (byte)'M' || pe[1] != (byte)'Z') throw new InvalidDataException("not MZ");
 
             int eLfanew = BitConverter.ToInt32(pe, 0x3C);
-            if (eLfanew <= 0 || eLfanew + 0x18 + 0xF0 > pe.Length) throw new InvalidDataException("bad e_lfanew");
+            if (eLfanew <= 0 || eLfanew + 4 > pe.Length) throw new InvalidDataException("bad e_lfanew");
             if (BitConverter.ToUInt32(pe, eLfanew) != 0x00004550) throw new InvalidDataException("not PE");
 
             ushort magic = BitConverter.ToUInt16(pe, eLfanew + 0x18);
             if (magic != 0x20B) throw new InvalidDataException("expected PE32+");
+
+            ushort optHeaderSize = BitConverter.ToUInt16(pe, eLfanew + 0x14);
+            int minSize = eLfanew + 0x18 + optHeaderSize;
+            if (minSize > pe.Length || optHeaderSize < 0x70) throw new InvalidDataException("bad optional header");
 
             uint exportDirRva = BitConverter.ToUInt32(pe, eLfanew + 0x18 + 0x70); // DataDirectory[0]
             uint exportDirSize = BitConverter.ToUInt32(pe, eLfanew + 0x18 + 0x74);
             if (exportDirRva == 0 || exportDirSize == 0) throw new InvalidDataException("no exports");
 
             ushort numSections = BitConverter.ToUInt16(pe, eLfanew + 6);
-            int optHeaderSize = BitConverter.ToUInt16(pe, eLfanew + 0x14);
             int sectionOffset = eLfanew + 0x18 + optHeaderSize;
 
             uint exportFileOff = RvaToOffset(pe, sectionOffset, numSections, exportDirRva);
@@ -46,7 +49,7 @@ namespace WinCredCollect.Crypto.Abe
                 if (NameEquals(pe, (int)nameOff, want))
                 {
                     ushort ordinal = BitConverter.ToUInt16(pe, (int)(ordsOff + i * 2));
-                    uint funcRva = BitConverter.ToUInt32(pe, (int)(funcsOff + ordinal * 4u));
+                    uint funcRva = BitConverter.ToUInt32(pe, (int)(funcsOff + (uint)ordinal * 4u));
                     return RvaToOffset(pe, sectionOffset, numSections, funcRva);
                 }
             }

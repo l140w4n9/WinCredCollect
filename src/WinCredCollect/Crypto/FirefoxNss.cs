@@ -38,7 +38,6 @@ namespace WinCredCollect.Crypto
             var checkStr = Encoding.ASCII.GetString(check);
             if (checkStr.IndexOf("password-check", StringComparison.OrdinalIgnoreCase) < 0 && check.Length < 16)
             {
-                // some profiles still ok
             }
 
             var asnKey = Asn1Pbe.Parse(row.A11);
@@ -56,11 +55,14 @@ namespace WinCredCollect.Crypto
                 if (parsed == null) return null;
                 if (parsed.Oid == "2.16.840.1.101.3.4.1.42") // AES-256-CBC
                 {
+                    if (key.Length < 32) return null;
+                    byte[] aesKey = new byte[32];
+                    Buffer.BlockCopy(key, 0, aesKey, 0, 32);
                     using (var aes = Aes.Create())
                     {
                         aes.Mode = CipherMode.CBC;
                         aes.Padding = PaddingMode.PKCS7;
-                        aes.Key = key.Length >= 32 ? key.Take(32).ToArray() : key;
+                        aes.Key = aesKey;
                         aes.IV = parsed.Iv;
                         using (var dec = aes.CreateDecryptor())
                         {
@@ -70,11 +72,14 @@ namespace WinCredCollect.Crypto
                     }
                 }
                 // 3DES-CBC
+                if (key.Length < 24) return null;
+                byte[] tdesKey = new byte[24];
+                Buffer.BlockCopy(key, 0, tdesKey, 0, 24);
                 using (var tdes = TripleDES.Create())
                 {
                     tdes.Mode = CipherMode.CBC;
                     tdes.Padding = PaddingMode.PKCS7;
-                    tdes.Key = key.Length >= 24 ? key.Take(24).ToArray() : key;
+                    tdes.Key = tdesKey;
                     tdes.IV = parsed.Iv;
                     using (var dec = tdes.CreateDecryptor())
                     {
@@ -90,10 +95,14 @@ namespace WinCredCollect.Crypto
         {
             try
             {
-                byte[] hp = SHA1.Create().ComputeHash(Concat(globalSalt, masterPassword));
-                byte[] pes = new byte[20]; // padded entry salt truncated logic simplified
+                byte[] hp;
+                using (var sha1 = SHA1.Create())
+                    hp = sha1.ComputeHash(Concat(globalSalt, masterPassword));
+                byte[] pes = new byte[20];
                 Buffer.BlockCopy(p.EntrySalt, 0, pes, 0, Math.Min(p.EntrySalt.Length, 20));
-                byte[] chp = SHA1.Create().ComputeHash(Concat(hp, p.EntrySalt));
+                byte[] chp;
+                using (var sha1 = SHA1.Create())
+                    chp = sha1.ComputeHash(Concat(hp, p.EntrySalt));
                 byte[] k1;
                 using (var hmac = new HMACSHA1(chp))
                     k1 = hmac.ComputeHash(Concat(pes, p.EntrySalt));
@@ -200,8 +209,8 @@ namespace WinCredCollect.Crypto
                 }
                 if (octets.Count < 2) return null;
 
-                bool aes = Encoding.ASCII.GetString(data).Contains("2.16.840.1.101.3.4.1.42")
-                           || ContainsOid(data, new byte[] { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x2A });
+                var aesOid = new byte[] { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x2A };
+                bool aes = ContainsOid(data, aesOid);
 
                 // Typically: entrySalt is early short OCTET, ciphertext is last large OCTET
                 var salt = octets.OrderBy(x => x.Length).FirstOrDefault(x => x.Length >= 8 && x.Length <= 32) ?? octets[0];
@@ -215,7 +224,7 @@ namespace WinCredCollect.Crypto
             catch { return null; }
         }
 
-        private static bool ContainsOid(byte[] data, byte[] oid)
+        internal static bool ContainsOid(byte[] data, byte[] oid)
         {
             for (int i = 0; i <= data.Length - oid.Length; i++)
             {
@@ -226,7 +235,7 @@ namespace WinCredCollect.Crypto
             return false;
         }
 
-        private static int ReadLen(byte[] data, int offset, out int sizeBytes)
+        internal static int ReadLen(byte[] data, int offset, out int sizeBytes)
         {
             sizeBytes = 1;
             int b = data[offset];
@@ -258,7 +267,7 @@ namespace WinCredCollect.Crypto
                 if (data[i] == 0x04)
                 {
                     int n;
-                    int len = Asn1PbeReadLen(data, i + 1, out n);
+                    int len = Asn1Pbe.ReadLen(data, i + 1, out n);
                     i = i + 1 + n;
                     if (len > 0 && i + len <= data.Length)
                     {
@@ -282,25 +291,7 @@ namespace WinCredCollect.Crypto
         private static bool ContainsAes(byte[] data)
         {
             byte[] oid = { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x01, 0x2A };
-            for (int i = 0; i <= data.Length - oid.Length; i++)
-            {
-                bool ok = true;
-                for (int j = 0; j < oid.Length; j++) if (data[i + j] != oid[j]) { ok = false; break; }
-                if (ok) return true;
-            }
-            return false;
-        }
-
-        private static int Asn1PbeReadLen(byte[] data, int offset, out int sizeBytes)
-        {
-            sizeBytes = 1;
-            int b = data[offset];
-            if ((b & 0x80) == 0) return b;
-            int n = b & 0x7F;
-            sizeBytes = 1 + n;
-            int len = 0;
-            for (int i = 0; i < n; i++) len = (len << 8) | data[offset + 1 + i];
-            return len;
+            return Asn1Pbe.ContainsOid(data, oid);
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -24,7 +23,7 @@ namespace WinCredCollect.Browser.Firefox
                 : new HashSet<string>(new[] { "password", "cookie", "bookmark", "history" }, StringComparer.OrdinalIgnoreCase);
         }
 
-        public string Name => "browser:firefox";
+        public string Name => "browser:" + _cfg.Key;
 
         public bool CanRun()
         {
@@ -81,7 +80,8 @@ namespace WinCredCollect.Browser.Firefox
             }
             finally
             {
-                try { Directory.Delete(session, true); } catch { /* ignore */ }
+                try { Directory.Delete(session, true); }
+                catch (Exception ex) { Log.Debug("failed to clean temp dir {0}: {1}", session, ex.Message); }
             }
         }
 

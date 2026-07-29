@@ -17,9 +17,9 @@ static const BrowserComIds kBrowsers[] = {
         { 0x1BF5208B, 0x295F, 0x4992, { 0xB5, 0xF4, 0x3A, 0x9B, 0xB6, 0x49, 0x48, 0x38 } },
     },
 
-    // Chrome Beta — shares chrome.exe basename; the first table hit wins,
-    // so this entry is effectively dead until registry-based channel
-    // detection lands. Kept for reference.
+    // Chrome Beta — shares chrome.exe basename with Chrome Stable;
+    // LookupBrowserByExe returns the first match, so this entry is
+    // only reachable if Chrome Stable is removed from the table.
     // CLSID:  {DD2646BA-3707-4BF8-B9A7-038691A68FC2}
     // v1 IID: {A2721D66-376E-4D2F-9F0F-9070E9A42B5F}
     // v2 IID: {B96A14B8-D0B0-44D8-BA68-2385B2A03254}

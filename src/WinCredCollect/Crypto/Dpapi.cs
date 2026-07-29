@@ -34,21 +34,33 @@ namespace WinCredCollect.Crypto
 
             var input = new DATA_BLOB();
             var output = new DATA_BLOB();
-            input.pbData = Marshal.AllocHGlobal(encryptedBytes.Length);
-            input.cbData = encryptedBytes.Length;
-            Marshal.Copy(encryptedBytes, 0, input.pbData, encryptedBytes.Length);
+            var inputAllocated = false;
+            var outputAllocated = false;
             try
             {
+                input.pbData = Marshal.AllocHGlobal(encryptedBytes.Length);
+                input.cbData = encryptedBytes.Length;
+                inputAllocated = true;
+                Marshal.Copy(encryptedBytes, 0, input.pbData, encryptedBytes.Length);
                 if (!CryptUnprotectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, ref output))
                     return null;
+                outputAllocated = true;
                 var result = new byte[output.cbData];
                 Marshal.Copy(output.pbData, result, 0, output.cbData);
                 return result;
             }
             finally
             {
-                if (input.pbData != IntPtr.Zero) Marshal.FreeHGlobal(input.pbData);
-                if (output.pbData != IntPtr.Zero) Marshal.FreeHGlobal(output.pbData);
+                if (inputAllocated && input.pbData != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(input.pbData);
+                    input.pbData = IntPtr.Zero;
+                }
+                if (outputAllocated && output.pbData != IntPtr.Zero)
+                {
+                    Marshal.FreeHGlobal(output.pbData);
+                    output.pbData = IntPtr.Zero;
+                }
             }
         }
 

@@ -38,6 +38,7 @@ static __attribute__((noinline)) ULONG_PTR get_caller_ip(void)
 static ULONG_PTR locate_own_image_base(void)
 {
     ULONG_PTR imageBase = get_caller_ip();
+    imageBase &= ~((ULONG_PTR)0xFFF);
     while (imageBase > 0) {
         PIMAGE_DOS_HEADER dos = (PIMAGE_DOS_HEADER)imageBase;
         if (dos->e_magic == IMAGE_DOS_SIGNATURE) {
@@ -48,7 +49,7 @@ static ULONG_PTR locate_own_image_base(void)
                 if (nt->Signature == IMAGE_NT_SIGNATURE) return imageBase;
             }
         }
-        imageBase--;
+        imageBase -= 0x1000;
     }
     return 0;
 }
@@ -217,8 +218,9 @@ static void set_section_protections(BYTE *newBase, PIMAGE_NT_HEADERS64 newNt,
 static ULONG_PTR invoke_dllmain(BYTE *newBase, PIMAGE_NT_HEADERS64 newNt,
                                  ULONG_PTR scratchBase)
 {
-    pfn_DllMain pDllMain =
-        (pfn_DllMain)(newBase + newNt->OptionalHeader.AddressOfEntryPoint);
+    ULONG_PTR entryRva = newNt->OptionalHeader.AddressOfEntryPoint;
+    if (entryRva == 0) return 0;
+    pfn_DllMain pDllMain = (pfn_DllMain)(newBase + entryRva);
     pDllMain((HINSTANCE)newBase, DLL_PROCESS_ATTACH, (LPVOID)scratchBase);
     return (ULONG_PTR)newBase;
 }
